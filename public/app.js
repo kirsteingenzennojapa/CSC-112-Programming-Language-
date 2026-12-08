@@ -119,12 +119,16 @@ async function runProgram() {
   document.querySelectorAll(".tab").forEach(tab => tab.classList.toggle("active", tab.dataset.tab === "output"));
   resultOutput.innerHTML = '<div class="empty-state"><strong>Running PlainTalk...</strong><span>Compiling through the interpreter pipeline.</span></div>';
   try {
-    const response = await fetch("/api/run", {
+    const apiBase = window.PLAINTALK_API_BASE || "";
+    const response = await fetch(`${apiBase}/api/run`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ source: editor.value }),
       signal: activeController.signal,
     });
+    if (response.status === 503) {
+      throw new Error("Execution backend is not connected. Deploy the Docker backend, then set PLAINTALK_API_BASE.");
+    }
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Execution request failed.");
     lastResult = data;
