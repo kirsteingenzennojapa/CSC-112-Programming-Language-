@@ -81,6 +81,9 @@ function sendJson(response, status, value) {
   response.writeHead(status, {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
   });
   response.end(JSON.stringify(value));
 }
@@ -183,6 +186,15 @@ const EXAMPLES = [
 
 const server = http.createServer((request, response) => {
   const url = new URL(request.url, `http://${request.headers.host || "localhost"}`);
+  if (request.method === "OPTIONS") {
+    response.writeHead(204, {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Headers": "Content-Type",
+      "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
+    });
+    response.end();
+    return;
+  }
 
   if (request.method === "GET" && url.pathname === "/api/health") {
     sendJson(response, build.ok ? 200 : 503, { ok: build.ok, interpreter: "PlainTalk C/Flex/Bison", buildError: build.ok ? null : build.error });
