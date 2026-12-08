@@ -1,0 +1,3 @@
+begin
+  show "Hello, PlainTalk!" .
+end

@@ -1,0 +1,6 @@
+begin
+  char initial .
+  set initial to 'K' .
+  show initial .
+  show "Character test completed." .
+end

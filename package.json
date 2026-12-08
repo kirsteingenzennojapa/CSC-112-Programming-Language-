@@ -1,0 +1,10 @@
+{
+  "name": "plaintalk-pl-ide",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Web IDE for the PlainTalk C, Flex, and Bison interpreter",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --check server.js && node --check public/app.js"
+  }
+}

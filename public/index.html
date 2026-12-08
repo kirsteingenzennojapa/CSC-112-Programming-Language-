@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PlainTalk PL</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">PT</div>
+      <div><strong>PlainTalk <span>PL</span></strong><small>Programming Language IDE</small></div>
+    </div>
+    <div class="file-pill"><span class="file-dot"></span><span id="fileName">main.pt</span></div>
+    <nav class="header-actions">
+      <button id="examplesButton" class="ghost-button" type="button">Tutorial &amp; Examples</button>
+      <button id="aboutButton" class="icon-button" type="button" title="About PlainTalk">i</button>
+      <button id="themeButton" class="theme-button" type="button" title="Toggle theme"><span id="themeIcon">◐</span></button>
+    </nav>
+  </header>
+
+  <main class="workspace">
+    <section class="editor-panel panel">
+      <div class="panel-header">
+        <div class="panel-title"><span class="file-dot"></span> Source Editor</div>
+        <div class="editor-actions">
+          <button id="clearEditor" class="text-button" type="button">Clear</button>
+          <button id="resetEditor" class="text-button" type="button">Reset example</button>
+        </div>
+      </div>
+      <div class="editor-shell">
+        <div id="lineNumbers" class="line-numbers">1</div>
+        <pre id="highlighted" class="highlighted" aria-hidden="true"></pre>
+        <textarea id="sourceEditor" spellcheck="false" aria-label="PlainTalk source editor"></textarea>
+      </div>
+      <div class="editor-status"><span><span class="status-dot"></span> PlainTalk</span><span id="cursorStatus">Ln 1, Col 1</span></div>
+    </section>
+
+    <section class="results-panel panel">
+      <div class="runbar">
+        <button id="runButton" class="run-button" type="button"><span class="play">▶</span><span id="runText">Run</span><kbd>F5</kbd></button>
+        <button id="stopButton" class="stop-button" type="button" disabled title="Stop">■</button>
+        <span id="executionStatus" class="execution-status">Ready</span>
+      </div>
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="output" type="button">Output</button>
+        <button class="tab" data-tab="number" type="button">Binary / Hex / Decimal</button>
+        <button class="tab" data-tab="mips" type="button">MIPS64</button>
+      </div>
+      <div class="result-toolbar">
+        <span id="resultLabel">Program output</span>
+        <button id="clearOutput" class="text-button" type="button">Clear output</button>
+      </div>
+      <div id="resultOutput" class="result-output"><div class="empty-state"><div class="empty-icon">▶</div><strong>Ready to run</strong><span>Write or open a PlainTalk program, then press Run or F5.</span></div></div>
+    </section>
+  </main>
+
+  <dialog id="examplesDialog">
+    <div class="dialog-header"><div><small>LEARN PLAINTALK</small><h2>Tutorial &amp; Examples</h2></div><button class="dialog-close" data-close="examplesDialog" type="button">×</button></div>
+    <div class="tutorial-layout">
+      <aside>
+        <button class="tutorial-nav active" data-section="intro" type="button">Introduction</button>
+        <button class="tutorial-nav" data-section="structure" type="button">Program structure</button>
+        <button class="tutorial-nav" data-section="variables" type="button">Variables</button>
+        <button class="tutorial-nav" data-section="errors" type="button">Common errors</button>
+      </aside>
+      <article id="tutorialContent"></article>
+    </div>
+  </dialog>
+
+  <dialog id="aboutDialog">
+    <div class="dialog-header"><div><small>ABOUT</small><h2>PlainTalk PL</h2></div><button class="dialog-close" data-close="aboutDialog" type="button">×</button></div>
+    <div class="about-content"><p>A web IDE for the PlainTalk language implemented with C, Flex, and Bison.</p><p>Programs are compiled and executed by the existing PlainTalk interpreter.</p></div>
+  </dialog>
+  <script src="/app.js"></script>
+</body>
+</html>

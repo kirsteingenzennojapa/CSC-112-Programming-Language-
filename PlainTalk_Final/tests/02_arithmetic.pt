@@ -1,0 +1,9 @@
+begin
+  int x .
+  int y .
+  set x to 2 + 3 * 4 .
+  set y to (x - 4) / 2 .
+  show x .
+  show y .
+  show "Arithmetic test completed." .
+end

@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: plaintalk-pl
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health

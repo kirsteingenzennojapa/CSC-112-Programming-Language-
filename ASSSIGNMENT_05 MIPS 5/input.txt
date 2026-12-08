@@ -1,0 +1,14 @@
+#include <stdio.h>
+int main() {
+    int a = 15;
+    int b = 3;
+    int c = 4;
+    int d = 2;
+    int sum = a + b;
+    int product = sum * c;
+    int difference = product - d;
+    int quotient = difference / b;
+    int result = quotient + (a * d);
+    printf("%d\n", result);
+    return 0;
+}

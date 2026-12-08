@@ -1,0 +1,10 @@
+node_modules/
+PlainTalk_Final/parser.tab.c
+PlainTalk_Final/parser.tab.h
+PlainTalk_Final/lex.yy.c
+PlainTalk_Final/plaintalk
+PlainTalk_Final/plaintalk.exe
+ASSSIGNMENT_05 MIPS 5/mips5
+ASSSIGNMENT_05 MIPS 5/mips5.exe
+ASSSIGNMENT_05 MIPS 5/*.exe
+ASSSIGNMENT_05 MIPS 5/*.o

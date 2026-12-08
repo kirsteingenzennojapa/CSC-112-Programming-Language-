@@ -1,0 +1,5 @@
+node_modules
+*.exe
+parser.tab.c
+parser.tab.h
+lex.yy.c
