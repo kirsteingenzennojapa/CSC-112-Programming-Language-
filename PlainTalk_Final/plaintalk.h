@@ -34,6 +34,7 @@ Stmt *pt_show_string(char *value, int line);
 Stmt *pt_append(Stmt *list, Stmt *item);
 void pt_set_program(Stmt *program);
 int pt_run_program(void);
+int pt_compile_mips64(void);
 void pt_error_at(int line, const char *message);
 void pt_dump_tokens(void);
 void pt_dump_ast(void);

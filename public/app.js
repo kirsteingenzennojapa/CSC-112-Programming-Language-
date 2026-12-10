@@ -83,28 +83,21 @@ function renderResult() {
       : '<span class="output-error">No output was produced.</span>';
     resultOutput.innerHTML = html;
   } else if (activeTab === "number") {
-    const lines = (lastResult.stdout || "").trim().split(/\r?\n/).filter(Boolean);
-    const rows = lines.map(line => {
-      const value = /^-?\d+$/.test(line.trim()) ? BigInt(line.trim()) : null;
-      if (value === null) return null;
-      const unsigned = value < 0n ? (1n << 32n) + value : value;
-      return {
-        decimal: value.toString(10),
-        hex: (unsigned & 0xffffffffn).toString(16).toUpperCase().padStart(8, "0"),
-        binary: (unsigned & 0xffffffffn).toString(2).padStart(32, "0"),
-      };
-    }).filter(Boolean);
-
-    if (!rows.length) {
-      resultOutput.innerHTML = '<div class="empty-state"><strong>No numeric output</strong><span>Run a program that shows integer or character values.</span></div>';
+    const rows = lastResult.machineCode || [];
+    if (!rows.length && lastResult.translationError) {
+      resultOutput.innerHTML = `<span class="output-error">${escapeHtml(lastResult.translationError)}</span>`;
+    } else if (!rows.length) {
+      resultOutput.innerHTML = '<div class="empty-state"><strong>No machine instructions</strong><span>Run a program with supported PlainTalk statements to see encoded MIPS64 instructions.</span></div>';
     } else {
       resultOutput.innerHTML =
-        '<table class="number-table"><thead><tr><th>Binary</th><th>Hexadecimal</th><th>Decimal</th></tr></thead><tbody>' +
-        rows.map(row => `<tr><td>${row.binary}</td><td>${row.hex}</td><td>${row.decimal}</td></tr>`).join("") +
+        '<table class="number-table"><thead><tr><th>Instruction</th><th>Binary</th><th>Hexadecimal</th><th>Decimal (word)</th></tr></thead><tbody>' +
+        rows.map(row => row.error
+          ? `<tr><td>${escapeHtml(row.instruction)}</td><td colspan="3" class="encoding-error">${escapeHtml(row.error)}</td></tr>`
+          : `<tr><td>${escapeHtml(row.instruction)}</td><td>${row.binary}</td><td>${row.hex}</td><td>${row.decimal}</td></tr>`).join("") +
         "</tbody></table>";
     }
   } else {
-    resultOutput.textContent = lastResult.mips || "MIPS64 has no translation for this program.";
+    resultOutput.textContent = lastResult.mips || lastResult.translationError || "MIPS64 has no translation for this program.";
   }
 }
 

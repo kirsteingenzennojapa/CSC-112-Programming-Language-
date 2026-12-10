@@ -1,5 +1,7 @@
 #include "parser.tab.h"
 #include "plaintalk.h"
+#include <stdarg.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -54,7 +56,7 @@ static int evaluate(Expr *e, long *result, PTType *type) {
     }
     return 0;
 }
-int pt_run_program(void) {
+static int run_program(int emit_output) {
     for (Stmt *s=program_root;s;s=s->next) {
         Variable *v; long value=0; PTType value_type=PT_INT;
         switch(s->kind) {
@@ -68,12 +70,224 @@ int pt_run_program(void) {
             if (!evaluate(s->expr,&value,&value_type)) return 1;
             if (v->type==PT_CHAR && value_type!=PT_CHAR) { fprintf(stderr,"Semantic error (line %d): cannot assign an integer expression to char variable '%s'\n",s->line,s->name); return 1; }
             v->value=value; v->initialized=1; break;
-        case ST_SHOW_STRING: puts(s->string); break;
+        case ST_SHOW_STRING: if (emit_output) puts(s->string); break;
         case ST_SHOW_EXPR:
             if (!evaluate(s->expr,&value,&value_type)) return 1;
-            if (value_type==PT_CHAR) printf("%c\n",(char)value); else printf("%ld\n",value);
+            if (emit_output) {
+                if (value_type==PT_CHAR) printf("%c\n",(char)value); else printf("%ld\n",value);
+            }
             break;
         }
+    }
+    return 0;
+}
+
+int pt_run_program(void) { return run_program(1); }
+
+#define MIPS_TEMP_FIRST 5
+#define MIPS_TEMP_LAST 25
+#define MIPS_MAX_VARIABLES 256
+
+static FILE *mips_output;
+static int mips_offsets[MIPS_MAX_VARIABLES];
+static int mips_next_register;
+static int mips_error;
+
+static void emit_mips(const char *format, ...) {
+    va_list args;
+    va_start(args, format);
+    if (vfprintf(mips_output, format, args) < 0) mips_error = 1;
+    va_end(args);
+}
+
+static int allocate_mips_register(void) {
+    if (mips_next_register > MIPS_TEMP_LAST) {
+        mips_error = 1;
+        return 0;
+    }
+    return mips_next_register++;
+}
+
+static void emit_mips_constant(int target, long value) {
+    uint64_t bits = (uint64_t)(int64_t)value;
+    if (value >= -32768 && value <= 32767) {
+        emit_mips("daddiu r%d,r0,%ld\n", target, value);
+        return;
+    }
+
+    int shift = 48;
+    while (shift > 0 && ((bits >> shift) & UINT64_C(0xffff)) == 0) shift -= 16;
+    emit_mips("ori r%d,r0,%llu\n", target,
+              (unsigned long long)((bits >> shift) & UINT64_C(0xffff)));
+    for (shift -= 16; shift >= 0; shift -= 16) {
+        emit_mips("dsll r%d,r%d,16\n", target, target);
+        emit_mips("ori r%d,r%d,%llu\n", target, target,
+                  (unsigned long long)((bits >> shift) & UINT64_C(0xffff)));
+    }
+}
+
+static int compile_expression(Expr *expression, PTType *type) {
+    int left, right;
+    PTType left_type, right_type;
+    Variable *variable;
+
+    switch (expression->kind) {
+    case EX_NUMBER:
+    case EX_CHAR:
+        *type = expression->kind == EX_CHAR ? PT_CHAR : PT_INT;
+        left = allocate_mips_register();
+        emit_mips_constant(left, expression->number);
+        return left;
+    case EX_VARIABLE:
+        variable = find_variable(expression->name);
+        if (!variable) {
+            fprintf(stderr, "MIPS64 translation error: unknown variable '%s'\n", expression->name);
+            mips_error = 1;
+            return 0;
+        }
+        {
+            int index = (int)(variable - variables);
+            left = allocate_mips_register();
+            emit_mips("%s r%d,%d(r28)\n",
+                      variable->type == PT_CHAR ? "lbu" : "ld",
+                      left, mips_offsets[index]);
+            *type = variable->type;
+            return left;
+        }
+    case EX_BINARY:
+        left = compile_expression(expression->left, &left_type);
+        right = compile_expression(expression->right, &right_type);
+        (void)left_type;
+        (void)right_type;
+        *type = PT_INT;
+        if (expression->op == '+') {
+            emit_mips("daddu r%d,r%d,r%d\n", left, left, right);
+        } else if (expression->op == '-') {
+            emit_mips("dsubu r%d,r%d,r%d\n", left, left, right);
+        } else if (expression->op == '*') {
+            emit_mips("dmult r%d,r%d\nmflo r%d\n", left, right, left);
+        } else if (expression->op == '/') {
+            emit_mips("ddiv r%d,r%d\nmflo r%d\n", left, right, left);
+        } else {
+            fprintf(stderr, "MIPS64 translation error: unsupported arithmetic operator '%c'\n",
+                    expression->op);
+            mips_error = 1;
+        }
+        mips_next_register = left + 1;
+        return left;
+    }
+    mips_error = 1;
+    return 0;
+}
+
+static void emit_syscall(int service) {
+    emit_mips("daddiu r2,r0,%d\nsyscall\n", service);
+}
+
+static void emit_newline(void) {
+    emit_mips("daddiu r4,r0,10\n");
+    emit_syscall(11);
+}
+
+static void emit_string(const char *text) {
+    const unsigned char *byte = (const unsigned char *)text;
+    for (; *byte; byte++) {
+        emit_mips("daddiu r4,r0,%u\n", (unsigned int)*byte);
+        emit_syscall(11);
+    }
+    emit_newline();
+}
+
+static void emit_mips_program(void) {
+    int offset = 0;
+    emit_mips(".data\n");
+    for (int i = 0; i < variable_count; i++) {
+        if (variables[i].type == PT_INT) {
+            offset = (offset + 7) & ~7;
+            mips_offsets[i] = offset;
+            emit_mips(".align 3\n%s: .dword 0\n", variables[i].name);
+            offset += 8;
+        } else {
+            mips_offsets[i] = offset++;
+            emit_mips("%s: .byte 0\n", variables[i].name);
+        }
+    }
+    emit_mips(".code\n");
+
+    for (Stmt *statement = program_root; statement && !mips_error; statement = statement->next) {
+        int reg;
+        PTType type;
+        Variable *variable;
+        switch (statement->kind) {
+        case ST_DECL:
+            break;
+        case ST_SET:
+            variable = find_variable(statement->name);
+            if (!variable) {
+                fprintf(stderr, "MIPS64 translation error: unknown variable '%s'\n", statement->name);
+                mips_error = 1;
+                break;
+            }
+            mips_next_register = MIPS_TEMP_FIRST;
+            reg = compile_expression(statement->expr, &type);
+            if (mips_error) break;
+            if (variable->type == PT_CHAR && type != PT_CHAR) {
+                fprintf(stderr, "MIPS64 translation error: integer expression assigned to char '%s'\n",
+                        statement->name);
+                mips_error = 1;
+                break;
+            }
+            emit_mips("%s r%d,%d(r28)\n",
+                      variable->type == PT_CHAR ? "sb" : "sd",
+                      reg, mips_offsets[(int)(variable - variables)]);
+            break;
+        case ST_SHOW_EXPR:
+            mips_next_register = MIPS_TEMP_FIRST;
+            reg = compile_expression(statement->expr, &type);
+            if (mips_error) break;
+            emit_mips("daddu r4,r%d,r0\n", reg);
+            emit_syscall(type == PT_CHAR ? 11 : 1);
+            emit_newline();
+            break;
+        case ST_SHOW_STRING:
+            emit_string(statement->string);
+            break;
+        }
+    }
+    if (!mips_error) emit_syscall(10);
+}
+
+int pt_compile_mips64(void) {
+    if (run_program(0) != 0) return 1;
+
+    mips_output = tmpfile();
+    if (!mips_output) {
+        fprintf(stderr, "MIPS64 translation error: could not create temporary output\n");
+        return 1;
+    }
+    mips_error = 0;
+    memset(mips_offsets, 0, sizeof mips_offsets);
+    emit_mips_program();
+    if (fflush(mips_output) != 0) mips_error = 1;
+
+    if (!mips_error) {
+        rewind(mips_output);
+        char buffer[4096];
+        size_t count;
+        while ((count = fread(buffer, 1, sizeof buffer, mips_output)) > 0) {
+            if (fwrite(buffer, 1, count, stdout) != count) {
+                mips_error = 1;
+                break;
+            }
+        }
+        if (ferror(mips_output)) mips_error = 1;
+    }
+    fclose(mips_output);
+    mips_output = NULL;
+
+    if (mips_error) {
+        fprintf(stderr, "MIPS64 translation error: expression exceeds the supported register or output limit\n");
+        return 1;
     }
     return 0;
 }
@@ -148,7 +362,7 @@ void pt_dump_tokens(void) {
     }
 }
 int main(int argc,char **argv) {
-    if (argc>3) { fprintf(stderr,"Usage: %s [--tokens|--ast] [source.pt]\n",argv[0]); return 2; }
+    if (argc>3) { fprintf(stderr,"Usage: %s [--tokens|--ast|--mips] [source.pt]\n",argv[0]); return 2; }
     const char *mode = NULL;
     const char *source = NULL;
     if (argc==2) source=argv[1];
@@ -157,6 +371,7 @@ int main(int argc,char **argv) {
     if (mode && strcmp(mode,"--tokens")==0) { pt_dump_tokens(); return 0; }
     if (yyparse()!=0) return 1;
     if (mode && strcmp(mode,"--ast")==0) { pt_dump_ast(); return 0; }
+    if (mode && strcmp(mode,"--mips")==0) return pt_compile_mips64();
     if (mode) { fprintf(stderr,"Unknown mode: %s\n", mode); return 2; }
     return pt_run_program();
 }

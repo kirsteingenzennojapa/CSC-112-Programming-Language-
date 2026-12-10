@@ -54,6 +54,8 @@ button { font: inherit; cursor: pointer; }
 .number-table td { color:#82d9ff; padding:7px 8px; white-space:nowrap; }
 .number-table td:nth-child(2), .number-table th:nth-child(2) { color:#ff78b2; }
 .number-table td:nth-child(3), .number-table th:nth-child(3) { color:#62d394; }
+.number-table td:first-child { color:var(--text); }
+.number-table .encoding-error { color:var(--error); white-space:normal; }
 dialog { width:min(820px, calc(100vw - 30px)); border:1px solid var(--border); border-radius:12px; background:var(--panel); color:var(--text); padding:0; }
 dialog::backdrop { background:rgba(0,0,0,.68); } .dialog-header { display:flex; justify-content:space-between; align-items:center; padding:18px 20px; border-bottom:1px solid var(--border); }
 .dialog-header small { color:var(--pink); } .dialog-header h2 { margin:4px 0 0; } .dialog-close { width:34px;height:34px;border:1px solid var(--border);border-radius:8px;background:transparent;color:var(--text);font-size:20px; }

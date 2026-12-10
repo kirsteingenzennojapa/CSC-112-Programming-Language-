@@ -64,8 +64,32 @@ NOTE
 This package follows the scope in the project instructions you supplied
 (print/show, integer and character variables, and simple arithmetic) and the
 Lex/Yacc/CFG implementation criterion in the grading rubric. It does not add
-float variables or MIPS64 translation because those are not part of the
-instruction text you asked me to prioritize here.
+float variables because they are not supported by the approved language
+grammar.
+
+MIPS64 TRANSLATION
+==================
+
+The web IDE generates assembly from the same parsed AST and semantic checks
+used by the interpreter. It allocates one data label per declared variable
+(`.dword` for `int`, `.byte` for `char`), evaluates arithmetic using
+MIPS64 Release 2 instructions, and includes output operations for `show`.
+Invalid programs do not receive a translation.
+
+The Binary / Hex / Decimal tab encodes each emitted instruction as its actual
+32-bit MIPS instruction word. Decimal is the unsigned decimal value of that
+word; it is not the source program's variable value. Directives and labels do
+not have instruction encodings. Unsupported instructions are reported instead
+of being assigned a fabricated encoding.
+
+The assembly uses `r28` as a data-base register, assumed by this educational
+output format to point to the first byte of the declared data area. A simulator
+or assembler runtime must establish that convention before running the code.
+The output uses a simulator-style `syscall` convention: service 1 prints the
+64-bit integer value in `r4`, service 11 prints the low byte of `r4` as a
+character, and service 10 exits. The 64-bit integer service is an educational
+runtime convention; stock SPIM/MARS integer-print services may be limited to
+32-bit values. These services are not a Linux MIPS64 ABI.
 
 WEB IDE
 ========
@@ -96,7 +120,8 @@ Execution:
 - The server compiles the existing Flex/Bison/C interpreter.
 - The existing executable performs parsing, semantic checks, and interpretation.
 - Tokens and AST tabs use diagnostic output from the real scanner and parser.
-- MIPS64 is unavailable because no MIPS64 translator exists in this project.
+- MIPS64 assembly is generated from the interpreter AST, and machine-code rows
+  are encoded from that assembly.
 
 Security limitation:
 The current Windows environment does not provide Docker. The local server therefore
@@ -110,8 +135,7 @@ PUBLIC DEPLOYMENT
 
 Vercel does not run the Dockerized native GCC, Flex, Bison, and MIPS pipeline
 as a serverless function. Publish the complete Docker application to Render,
-Railway, or Fly.io instead. The Dockerfile includes the frontend, API, C
-interpreter, and MIPS analyzer.
+Railway, or Fly.io instead. The Dockerfile includes the frontend, API, C interpreter, and MIPS64 encoder.
 
 Recommended Render deployment:
 1. Push this project to GitHub.

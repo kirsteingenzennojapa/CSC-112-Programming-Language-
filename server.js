@@ -3,6 +3,7 @@ const fs = require("fs");
 const path = require("path");
 const os = require("os");
 const { spawnSync } = require("child_process");
+const { encodeProgram } = require("./mips64");
 
 const ROOT = __dirname;
 const WINDOWS_PROJECT_DRIVE = "Y:";
@@ -10,10 +11,6 @@ const INTERPRETER_DIR = process.platform === "win32"
   ? `${WINDOWS_PROJECT_DRIVE}\\PlainTalk_Final`
   : path.join(ROOT, "PlainTalk_Final");
 const EXECUTABLE = path.join(INTERPRETER_DIR, process.platform === "win32" ? "plaintalk.exe" : "plaintalk");
-const MIPS_DIR = process.platform === "win32"
-  ? `${WINDOWS_PROJECT_DRIVE}\\ASSSIGNMENT_05 MIPS 5`
-  : path.join(ROOT, "ASSSIGNMENT_05 MIPS 5");
-const MIPS_EXECUTABLE = path.join(MIPS_DIR, process.platform === "win32" ? "mips5.exe" : "mips5");
 const PUBLIC_DIR = path.join(ROOT, "public");
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || "0.0.0.0";
@@ -52,26 +49,6 @@ function buildInterpreter() {
     "-o", process.platform === "win32" ? "plaintalk.exe" : "plaintalk",
     "parser.tab.c", "lex.yy.c", "main.c"]);
   if (result.error || result.status !== 0) return { ok: false, error: result.error?.message || result.stderr || result.stdout };
-  if (process.platform === "win32") {
-    const mipsResult = spawnSync("gcc", ["-std=c11", "-o", "mips5.exe", "mips#5.c"], {
-      cwd: MIPS_DIR,
-      encoding: "utf8",
-      timeout: 12000,
-      maxBuffer: 2 * 1024 * 1024,
-      windowsHide: true,
-    });
-    if (mipsResult.error || mipsResult.status !== 0) {
-      return { ok: false, error: mipsResult.error?.message || mipsResult.stderr || mipsResult.stdout };
-    }
-  } else {
-    const mipsResult = spawnSync("gcc", ["-std=c11", "-o", "mips5", "mips#5.c"], {
-      cwd: MIPS_DIR, encoding: "utf8", timeout: 12000,
-      maxBuffer: 2 * 1024 * 1024,
-    });
-    if (mipsResult.error || mipsResult.status !== 0) {
-      return { ok: false, error: mipsResult.error?.message || mipsResult.stderr || mipsResult.stdout };
-    }
-  }
   return { ok: true };
 }
 
@@ -107,18 +84,13 @@ function serveStatic(response, pathname) {
   });
 }
 
-function formatMipsOutput(raw) {
-  const instructionPattern = /^\s*(daddiu|lui|ori|ld|sd|daddu|dsubu|dmul|ddiv)\b/;
-  const instructions = raw
-    .split(/\r?\n/)
-    .map(line => line.trim())
-    .filter(line => instructionPattern.test(line));
-  return instructions.length ? `.code\n${instructions.join("\n")}` : "No MIPS64 transformation.";
-}
-
 function executeSource(source) {
   if (!build.ok) {
-    return { status: "error", exitCode: null, stdout: "", stderr: `Interpreter build failed: ${build.error}`, tokens: "", ast: "", mips: null };
+    const error = `Interpreter build failed: ${build.error}`;
+    return {
+      status: "error", exitCode: null, stdout: "", stderr: error,
+      tokens: "", ast: "", mips: null, machineCode: [], translationError: error,
+    };
   }
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "plaintalk-"));
   const sourcePath = path.join(tempDir, "program.pt");
@@ -140,29 +112,32 @@ function executeSource(source) {
       cwd: tempDir, encoding: "utf8", timeout: EXECUTION_TIMEOUT_MS,
       maxBuffer: 1024 * 1024, windowsHide: true,
     });
-    const cSource = source
-      .replace(/\bbegin\b/g, "")
-      .replace(/\bend\b/g, "")
-      .replace(/\bint\s+([A-Za-z][A-Za-z0-9]*)\s*\./g, "int $1;")
-      .replace(/\bset\s+([A-Za-z][A-Za-z0-9]*)\s+to\s+(.+?)\s*\./g, "$1 = $2;")
-      .replace(/\bshow\b[^.\n]*\./g, "")
-      .replace(/\bchar\b[^.\n]*\./g, "")
-      .replace(/^[\s;]+$/gm, "");
-    const mipsSourcePath = path.join(tempDir, "program.c");
-    fs.writeFileSync(mipsSourcePath, cSource, "utf8");
-    const mips = fs.existsSync(MIPS_EXECUTABLE)
-      ? spawnSync(MIPS_EXECUTABLE, [mipsSourcePath], {
-          cwd: tempDir, encoding: "utf8", timeout: EXECUTION_TIMEOUT_MS,
-          maxBuffer: 1024 * 1024, windowsHide: true,
-        })
-      : null;
-    const mipsText = mips
-      ? formatMipsOutput(((mips.stdout || "") + (mips.stderr ? `\n${mips.stderr}` : "")).trim())
-      : "MIPS64 translator is unavailable.";
-
     const timedOut = run.error && run.error.code === "ETIMEDOUT";
     const stderrParts = [run.stderr];
     if (timedOut) stderrParts.push(`Execution timed out after ${EXECUTION_TIMEOUT_MS} ms.`);
+    else if (run.error) stderrParts.push(`Execution failed: ${run.error.message}`);
+
+    let mipsText = null;
+    let machineCode = [];
+    let translationError = null;
+    if (run.status === 0) {
+      const mips = spawnSync(EXECUTABLE, ["--mips", sourcePath], {
+        cwd: tempDir,
+        encoding: "utf8",
+        timeout: EXECUTION_TIMEOUT_MS,
+        maxBuffer: 8 * 1024 * 1024,
+        windowsHide: true,
+      });
+      if (mips.status === 0) {
+        mipsText = mips.stdout || "";
+        machineCode = encodeProgram(mipsText);
+      } else {
+        const detail = mips.error?.message || mips.stderr || mips.stdout || "translator exited unexpectedly";
+        translationError = `MIPS64 translation failed: ${detail.trim()}`;
+      }
+    } else {
+      translationError = "No MIPS64 translation generated because the PlainTalk program did not execute successfully.";
+    }
 
     return {
       status: timedOut ? "timeout" : (run.status === 0 ? "success" : "error"),
@@ -172,6 +147,8 @@ function executeSource(source) {
       tokens: tokens.status === 0 ? (tokens.stdout || "") : (tokens.stderr || "").trim(),
       ast: ast.status === 0 ? (ast.stdout || "") : (ast.stderr || "").trim(),
       mips: mipsText,
+      machineCode,
+      translationError,
     };
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });

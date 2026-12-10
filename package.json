@@ -2,9 +2,9 @@
   "name": "plaintalk-pl-ide",
   "version": "1.0.0",
   "private": true,
-  "description": "Web IDE for the PlainTalk C, Flex, and Bison interpreter",
+  "description": "PlainTalk IDE with AST-based MIPS64 machine-code translation",
   "scripts": {
     "start": "node server.js",
-    "test": "node --check server.js && node --check public/app.js"
+    "test": "node --check server.js && node --check mips64.js && node --check public/app.js && node --test"
   }
 }
