@@ -200,7 +200,7 @@ static void emit_string(const char *text) {
 
 static void emit_mips_program(void) {
     int offset = 0;
-    emit_mips(".data\n");
+    emit_mips(".data 0x10010000\n");
     for (int i = 0; i < variable_count; i++) {
         if (variables[i].type == PT_INT) {
             offset = (offset + 7) & ~7;
@@ -212,7 +212,7 @@ static void emit_mips_program(void) {
             emit_mips("%s: .byte 0\n", variables[i].name);
         }
     }
-    emit_mips(".code\n");
+    emit_mips(".code\nlui r28,4097\n");
 
     for (Stmt *statement = program_root; statement && !mips_error; statement = statement->next) {
         int reg;

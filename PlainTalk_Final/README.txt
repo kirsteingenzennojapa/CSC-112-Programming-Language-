@@ -82,9 +82,10 @@ word; it is not the source program's variable value. Directives and labels do
 not have instruction encodings. Unsupported instructions are reported instead
 of being assigned a fabricated encoding.
 
-The assembly uses `r28` as a data-base register, assumed by this educational
-output format to point to the first byte of the declared data area. A simulator
-or assembler runtime must establish that convention before running the code.
+The assembly places the declared data area at `0x10010000` and initializes
+`r28` to that address with an encodable `lui` instruction before memory access.
+This is an explicit educational memory-map convention; a target simulator or
+assembler must honor the `.data 0x10010000` directive.
 The output uses a simulator-style `syscall` convention: service 1 prints the
 64-bit integer value in `r4`, service 11 prints the low byte of `r4` as a
 character, and service 10 exits. The 64-bit integer service is an educational

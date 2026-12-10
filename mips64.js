@@ -53,6 +53,12 @@ function encodeInstruction(instruction) {
     return 0x0000000cn;
   }
 
+  if (mnemonic === "lui") {
+    const [rtText, immediateText] = operands(operandText, 2);
+    const immediate = integer(immediateText, 0, 65535, "lui immediate");
+    return iType(0x0f, 0, register(rtText), immediate);
+  }
+
   if (mnemonic === "daddiu" || mnemonic === "ori") {
     const [rtText, rsText, immediateText] = operands(operandText, 3);
     const immediate = integer(
@@ -68,12 +74,13 @@ function encodeInstruction(instruction) {
       register(rsText), register(rtText), immediate);
   }
 
-  if (mnemonic === "ld" || mnemonic === "sd" || mnemonic === "lbu" || mnemonic === "sb") {
+  if (mnemonic === "ld" || mnemonic === "sd" || mnemonic === "lb"
+    || mnemonic === "lbu" || mnemonic === "sb") {
     const [rtText, addressText] = operands(operandText, 2);
     const address = /^(-?\d+)\((r\d{1,2})\)$/i.exec(addressText);
     if (!address) throw new Error("memory operand must use offset(rN) form");
     const immediate = integer(address[1], -32768, 32767, `${mnemonic} offset`);
-    const opcode = { ld: 0x37, sd: 0x3f, lbu: 0x24, sb: 0x28 }[mnemonic];
+    const opcode = { ld: 0x37, sd: 0x3f, lb: 0x20, lbu: 0x24, sb: 0x28 }[mnemonic];
     return iType(opcode, register(address[2]), register(rtText), immediate);
   }
 

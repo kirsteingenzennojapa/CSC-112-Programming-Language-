@@ -52,9 +52,8 @@ button { font: inherit; cursor: pointer; }
 .number-table { width:100%; border-collapse:collapse; font:13px/22px Consolas,"Courier New",monospace; }
 .number-table th { color:#82d9ff; text-align:left; padding:10px 8px 14px; border-bottom:1px solid var(--border); }
 .number-table td { color:#82d9ff; padding:7px 8px; white-space:nowrap; }
-.number-table td:nth-child(2), .number-table th:nth-child(2) { color:#ff78b2; }
-.number-table td:nth-child(3), .number-table th:nth-child(3) { color:#62d394; }
-.number-table td:first-child { color:var(--text); }
+.number-table td:first-child, .number-table th:first-child { color:#ff78b2; }
+.number-table td:nth-child(2), .number-table th:nth-child(2) { color:#62d394; }
 .number-table .encoding-error { color:var(--error); white-space:normal; }
 dialog { width:min(820px, calc(100vw - 30px)); border:1px solid var(--border); border-radius:12px; background:var(--panel); color:var(--text); padding:0; }
 dialog::backdrop { background:rgba(0,0,0,.68); } .dialog-header { display:flex; justify-content:space-between; align-items:center; padding:18px 20px; border-bottom:1px solid var(--border); }

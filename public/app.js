@@ -90,10 +90,10 @@ function renderResult() {
       resultOutput.innerHTML = '<div class="empty-state"><strong>No machine instructions</strong><span>Run a program with supported PlainTalk statements to see encoded MIPS64 instructions.</span></div>';
     } else {
       resultOutput.innerHTML =
-        '<table class="number-table"><thead><tr><th>Instruction</th><th>Binary</th><th>Hexadecimal</th><th>Decimal (word)</th></tr></thead><tbody>' +
+        '<table class="number-table"><thead><tr><th>Binary</th><th>Hexadecimal</th><th>Decimal</th></tr></thead><tbody>' +
         rows.map(row => row.error
-          ? `<tr><td>${escapeHtml(row.instruction)}</td><td colspan="3" class="encoding-error">${escapeHtml(row.error)}</td></tr>`
-          : `<tr><td>${escapeHtml(row.instruction)}</td><td>${row.binary}</td><td>${row.hex}</td><td>${row.decimal}</td></tr>`).join("") +
+          ? `<tr><td colspan="3" class="encoding-error">${escapeHtml(row.error)}</td></tr>`
+          : `<tr><td>${row.binary}</td><td>${row.hex}</td><td>${row.decimal}</td></tr>`).join("") +
         "</tbody></table>";
     }
   } else {
