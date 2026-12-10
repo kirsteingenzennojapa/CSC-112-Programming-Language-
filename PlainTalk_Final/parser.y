@@ -2,6 +2,7 @@
 #include "plaintalk.h"
 #include <stdlib.h>
 #include <string.h>
+void yyerror(const char *message);
 %}
 
 %locations
